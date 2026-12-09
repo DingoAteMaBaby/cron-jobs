@@ -17,7 +17,7 @@ URL = os.environ.get("TARGET_URL", "")
 STATE_FILE = Path(__file__).with_name("state.json")
 TZ = ZoneInfo("Europe/Paris")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
-DAYS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]
+DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 
 
 class Changed(Exception):
@@ -92,7 +92,9 @@ def free_slots(cfg, booked, now):
 
 def fmt(s):
     d = dt.date.fromisoformat(s["date"])
-    return f"{DAYS[d.weekday()]} {d:%d/%m} {s['time']} ({s['left']})"
+    h, m = s["time"].split(":")
+    places = "1 place" if s["left"] == 1 else f"{s['left']} places"
+    return f"{DAYS[d.weekday()].capitalize()} {d:%d/%m/%Y} à {int(h)}h{m} ({places})"
 
 
 def send_sms(text):
@@ -105,8 +107,9 @@ def send_sms(text):
 
 
 def send_mail(subject, text):
-    user, pwd, to = (os.environ.get(k) for k in ("SMTP_USER", "SMTP_PASS", "MAIL_TO"))
-    if not (user and pwd and to):
+    user, pwd = os.environ.get("SMTP_USER"), os.environ.get("SMTP_PASS")
+    to = os.environ.get("MAIL_TO") or user
+    if not (user and pwd):
         return False
     msg = EmailMessage()
     msg["Subject"], msg["From"], msg["To"] = subject, user, to
@@ -129,10 +132,13 @@ def send_push(subject, text):
 
 
 def notify(slots):
+    slots = sorted(slots, key=lambda s: (s["date"], s["time"]))
     lines = [fmt(s) for s in slots]
-    subject = f"Creneau dispo ({len(slots)})"
+    subject = "Créneau dispo : " + lines[0].rsplit(" (", 1)[0]
+    if len(lines) > 1:
+        subject += f" (+{len(lines) - 1} autre{'s' if len(lines) > 2 else ''})"
     short = "Creneau dispo : " + ", ".join(lines[:6]) + (f" (+{len(lines) - 6})" if len(lines) > 6 else "") + f"\n{URL}"
-    long = "\n".join(lines) + f"\n\n{URL}\n"
+    long = "Créneau(x) libre(s) :\n\n- " + "\n- ".join(lines) + f"\n\nRéserver : {URL}\n"
     ok = 0
     for fn in (lambda: send_sms(short), lambda: send_mail(subject, long), lambda: send_push(subject, long)):
         try:
@@ -170,7 +176,11 @@ def main():
     new = [s for s in slots if f"{s['date']} {s['time']}" not in prev]
 
     if os.environ.get("FORCE_NOTIFY") == "1":
-        notify(slots or [{"date": now.date().isoformat(), "time": "00:00", "left": 0}])
+        # test : renvoie les vrais créneaux libres actuels, n'envoie rien s'il n'y en a pas
+        if slots:
+            notify(slots)
+        else:
+            print("test: no free slot, nothing sent")
     elif new:
         notify(new)
 
