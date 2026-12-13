@@ -54,5 +54,5 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             for f in state.json d.json; do [ -f "$f" ] && git add "$f"; done
             git commit -q -m "update"
-            git push -q
+            git pull -q --rebase && git push -q
           fi
