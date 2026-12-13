@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - run: python3 check.py
         env:
           FORCE_NOTIFY: ${{ inputs.test && '1' || '0' }}
