@@ -121,12 +121,12 @@ def send_mail(subject, text):
     return True
 
 
-def send_push(subject, text):
+def send_push(subject, text, click=URL):
     topic = os.environ.get("NTFY_TOPIC")
     if not topic:
         return False
     req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=text.encode(),
-                                 headers={"Title": subject, "Priority": "urgent", "Click": URL})
+                                 headers={"Title": subject, "Priority": "urgent", "Click": click})
     urllib.request.urlopen(req, timeout=20)
     return True
 
@@ -138,9 +138,10 @@ def notify(slots):
     if len(lines) > 1:
         subject += f" (+{len(lines) - 1} autre{'s' if len(lines) > 2 else ''})"
     short = "Creneau dispo : " + ", ".join(lines[:6]) + (f" (+{len(lines) - 6})" if len(lines) > 6 else "") + f"\n{URL}"
-    long = "Créneau(x) libre(s) :\n\n- " + "\n- ".join(lines) + f"\n\nRéserver : {URL}\n"
+    direct = f"{URL}#rdv={slots[0]['date']}T{slots[0]['time']}"
+    long = "Créneau(x) libre(s) :\n\n- " + "\n- ".join(lines) + f"\n\nRéserver : {direct}\n"
     ok = 0
-    for fn in (lambda: send_sms(short), lambda: send_mail(subject, long), lambda: send_push(subject, long)):
+    for fn in (lambda: send_sms(short), lambda: send_mail(subject, long), lambda: send_push(subject, long, direct)):
         try:
             ok += bool(fn())
         except Exception as e:
